@@ -2688,7 +2688,6 @@ export class SpinningWheelCard extends LitElement {
   static override styles: CSSResultGroup = css`
     :host {
       display: block;
-      color-scheme: light dark;
     }
     ha-card {
       overflow: hidden;
