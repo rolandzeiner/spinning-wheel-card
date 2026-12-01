@@ -315,12 +315,15 @@ describe("size", () => {
     expect(wheel(card).width).toBe(300);
   });
 
-  it("follows its container, between 140 and 1000 px", async () => {
+  it("follows its container, between 48 and 1000 px", async () => {
     const card = await mount();
     resizeTo(500, 800);
     expect(size(card)).toEqual(["500px", "500px"]);
-    resizeTo(50, 50);
-    expect(size(card)).toEqual(["140px", "140px"]);
+    // A small cell gets a small wheel, not one that covers the title.
+    resizeTo(126, 107);
+    expect(size(card)).toEqual(["107px", "107px"]);
+    resizeTo(20, 20);
+    expect(size(card)).toEqual(["48px", "48px"]);
     resizeTo(5000, 5000);
     expect(size(card)).toEqual(["1000px", "1000px"]);
   });

@@ -68,6 +68,14 @@ describe("setting up", () => {
     expect(half.getGridOptions()).toMatchObject({ rows: 3, max_rows: 10 });
   });
 
+  it("keeps a titled half circle at three rows or more", async () => {
+    const untitled = await mount({ half_circle: true, name: " " });
+    const titled = await mount({ half_circle: true, name: "Who pays?" });
+    expect(untitled.getGridOptions()).toMatchObject({ min_rows: 2 });
+    expect(titled.getGridOptions()).toMatchObject({ min_rows: 3 });
+    expect((await mount({ name: "Who pays?" })).getGridOptions()).toMatchObject({ min_rows: 4 });
+  });
+
   it("shows a header only when the card has a name", async () => {
     const header = async (name?: string): Promise<unknown> =>
       (await mount({ name })).shadowRoot!.querySelector<HTMLElement & { header?: string }>(

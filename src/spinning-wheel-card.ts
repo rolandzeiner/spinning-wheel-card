@@ -52,7 +52,11 @@ if (!_w.customCards.some((c) => c.type === "spinning-wheel-card")) {
 }
 
 const DEFAULT_SIZE = 280;
-const MIN_SIZE = 140;
+/** A floor for a degenerate box only. Any floor above what the cell gives
+ *  paints the wheel over the title and the status line, so the wheel
+ *  shrinks to fit; at the card's min_columns and min_rows it stays above
+ *  this even under a two-line title. */
+const MIN_SIZE = 48;
 const MAX_SIZE = 1000;
 // Geometry as fractions of size, calibrated against 280 px.
 const HUB_RADIUS_FRAC = 18 / DEFAULT_SIZE;
@@ -500,11 +504,14 @@ export class SpinningWheelCard extends LitElement {
       // ~104 px canvas + 32 px padding + 8 px gap + 22 px status =
       // ~166 px total. rows:3 (~176 px @ 56 px/row + gaps) fits with
       // a little slack; rows:4 left visible empty space.
+      // A title takes about 73 px, which leaves the dome no room at
+      // 2 rows: squeezed to no height, it sized from the width alone
+      // and covered the title.
       return {
         columns: 6,
         rows: 3,
         min_columns: 4,
-        min_rows: 2,
+        min_rows: this.config.name?.trim() ? 3 : 2,
         max_rows: 10,
       };
     }
