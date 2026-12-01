@@ -52,10 +52,10 @@ if (!_w.customCards.some((c) => c.type === "spinning-wheel-card")) {
 }
 
 const DEFAULT_SIZE = 280;
-/** A floor for a degenerate box only. Any floor above what the cell gives
- *  paints the wheel over the title and the status line, so the wheel
- *  shrinks to fit; at the card's min_columns and min_rows it stays above
- *  this even under a two-line title. */
+/** Last-resort floor for a near-empty box. The wheel follows its box:
+ *  any floor above what the cell gives paints it over the title and the
+ *  status line. At the card's min_columns and min_rows it stays above
+ *  this under a one- or two-line title. */
 const MIN_SIZE = 48;
 const MAX_SIZE = 1000;
 // Geometry as fractions of size, calibrated against 280 px.
@@ -482,13 +482,13 @@ export class SpinningWheelCard extends LitElement {
 
   /** Mirrors HA's `LovelaceGridOptions`. `max_columns` is `number`
    *  only — only `columns` accepts the `"full"` sentinel.
-   *  Concrete numeric defaults match hui-clock-card (the prior
-   *  `rows: "auto"` collapsed ha-card and broke the vertical-resize
-   *  drag handle — ha-lovelace-card SKILL § Vertical resize).
+   *  Concrete rows, as hui-clock-card has them: `rows: "auto"`
+   *  collapses ha-card and breaks the vertical-resize drag handle
+   *  (ha-lovelace-card SKILL § Vertical resize).
    *  `max_rows` caps the height slider at the point where the canvas
    *  reaches its `MAX_SIZE` cap; past that, extra rows just add dead
    *  space below the wheel. Math: each row pitch is 56 px + 8 px gap,
-   *  card chrome ≈ 70 px. For full mode (1000 px wheel cap): ~17 rows.
+   *  card chrome ≈ 70 px without a title. For full mode (1000 px wheel cap): ~17 rows.
    *  For half mode (1000 px wide → 578 px tall via HALF_ASPECT, plus
    *  chrome): ~10 rows. */
   public getGridOptions(): {
@@ -502,11 +502,12 @@ export class SpinningWheelCard extends LitElement {
     if (this._isHalfMode()) {
       // Dome aspect ≈ 0.58, so for cols=6 (~180 px) the dome wants
       // ~104 px canvas + 32 px padding + 8 px gap + 22 px status =
-      // ~166 px total. rows:3 (~176 px @ 56 px/row + gaps) fits with
-      // a little slack; rows:4 left visible empty space.
+      // ~166 px total. rows:3 (~184 px @ 56 px/row + gaps) fits with
+      // a little slack; rows:4 leaves visible empty space.
       // A title takes about 73 px, which leaves the dome no room at
-      // 2 rows: squeezed to no height, it sized from the width alone
-      // and covered the title.
+      // 2 rows: the wrap squeezes to no height, _fitDim falls back to
+      // the width and the dome covers the title. So a titled half
+      // circle asks for 3.
       return {
         columns: 6,
         rows: 3,
@@ -2701,7 +2702,7 @@ export class SpinningWheelCard extends LitElement {
        and its edit dialog, "panel" in a panel view), as Mushroom and HA's
        tile card gate it. The add-card picker sets none and centres each
        preview in a tile as tall as the tallest preview in its row; an
-       ungated 100% resolved against that tile and stretched the card. */
+       ungated 100% resolves against that tile and stretches the card. */
     :host([layout="grid"]),
     :host([layout="panel"]) {
       height: 100%;

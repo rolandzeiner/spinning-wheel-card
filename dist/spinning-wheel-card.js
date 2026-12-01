@@ -574,7 +574,7 @@ if(super(e),e.type!==Be.ATTRIBUTE||e.name!==`class`||e.strings?.length>2)throw E
        and its edit dialog, "panel" in a panel view), as Mushroom and HA's
        tile card gate it. The add-card picker sets none and centres each
        preview in a tile as tall as the tallest preview in its row; an
-       ungated 100% resolved against that tile and stretched the card. */
+       ungated 100% resolves against that tile and stretches the card. */
     :host([layout="grid"]),
     :host([layout="panel"]) {
       height: 100%;

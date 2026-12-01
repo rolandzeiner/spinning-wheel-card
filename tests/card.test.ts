@@ -68,7 +68,7 @@ describe("setting up", () => {
     expect(half.getGridOptions()).toMatchObject({ rows: 3, max_rows: 10 });
   });
 
-  it("keeps a titled half circle at three rows or more", async () => {
+  it("asks for more rows under a title only as a half circle", async () => {
     const untitled = await mount({ half_circle: true, name: " " });
     const titled = await mount({ half_circle: true, name: "Who pays?" });
     expect(untitled.getGridOptions()).toMatchObject({ min_rows: 2 });
