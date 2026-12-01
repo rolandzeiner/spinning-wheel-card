@@ -19,7 +19,7 @@ import { AVAILABLE_LANGUAGES } from "./localize/localize";
 import { THEME_PALETTES } from "./palettes";
 import type { ClickSound, HASelector, SelectOption, SpinningWheelCardConfig, Theme } from "./types";
 
-export type Translate = (key: string, vars?: Record<string, string | number>) => string;
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Config changes a field asks for. `undefined` removes the key. */
 export type Changes = Record<string, unknown>;

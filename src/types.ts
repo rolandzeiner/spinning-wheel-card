@@ -1,4 +1,4 @@
-export interface HassEntity {
+interface HassEntity {
   state: string;
   attributes: Record<string, unknown> & {
     friendly_name?: string;
@@ -33,7 +33,7 @@ export interface HomeAssistant {
 }
 
 /** Mirrors `home-assistant-js-websocket`'s `HassServiceTarget`. */
-export interface HassServiceTarget {
+interface HassServiceTarget {
   entity_id?: string | ReadonlyArray<string>;
   device_id?: string | ReadonlyArray<string>;
   area_id?: string | ReadonlyArray<string>;
@@ -86,7 +86,7 @@ export type ActionConfig =
   | { action: "fire-dom-event"; [key: string]: unknown };
 
 /** Marker every card config extends. */
-export interface LovelaceCardConfig {
+interface LovelaceCardConfig {
   type: string;
   [key: string]: unknown;
 }
@@ -131,7 +131,7 @@ interface HaSelectorElement extends HTMLElement {
 
 // Subset of HA selector keys; canonical list lives in HA frontend
 // src/data/selector.ts. Widen as needed.
-export interface DeviceSelectorFilter {
+interface DeviceSelectorFilter {
   integration?: string;
   manufacturer?: string;
   model?: string;
@@ -142,7 +142,7 @@ export interface DeviceSelectorFilter {
 // is ORed. Matching is exact, case-sensitive string equality. `device` needs
 // HA 2026.8+ — older frontends ignore the key, so the picker simply narrows
 // less rather than erroring, which is safe under this repo's HA floor.
-export interface EntitySelectorFilter {
+interface EntitySelectorFilter {
   integration?: string;
   domain?: string | string[];
   device_class?: string | string[];
@@ -154,7 +154,7 @@ export interface EntitySelectorFilter {
 // Filters belong under `filter`. The flat `domain` / `integration` /
 // `device_class` keys are deprecated upstream (LegacyEntitySelector) and are
 // dropped without warning when a `filter` key is present, so never mix them.
-export interface EntitySelectorConfig {
+interface EntitySelectorConfig {
   filter?: EntitySelectorFilter | ReadonlyArray<EntitySelectorFilter>;
   multiple?: boolean;
   reorder?: boolean;
@@ -240,7 +240,7 @@ export type FrictionPreset = "low" | "medium" | "high";
  *  continuous per-frame velocity decay AND the per-peg brake bump
  *  when `pegs: true`. 1 = long lazy spin, 5 = classic (old "medium"),
  *  10 = stops quickly. Pre-v1.2 string presets are still accepted. */
-export type Friction = number | FrictionPreset;
+type Friction = number | FrictionPreset;
 
 /** Built-in palette presets. Custom `colors` always wins over `theme`. */
 export type Theme = "default" | "pastel" | "pride" | "neon";
