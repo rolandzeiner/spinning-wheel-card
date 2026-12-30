@@ -2676,7 +2676,7 @@ export class SpinningWheelCard extends LitElement {
     // Sentinel-split the localised template at the {value} placeholder
     // so the icon can be inserted positionally without giving up i18n
     // (some languages may put the value at a non-tail position).
-    const SENTINEL = " ";
+    const SENTINEL = "\u0000";
     const template = localize("status.result", lang, { value: SENTINEL });
     const [prefix, suffix] = template.split(SENTINEL);
     return html`${prefix ?? ""}<ha-icon
@@ -2730,9 +2730,10 @@ export class SpinningWheelCard extends LitElement {
       min-height: 0;
       min-width: 0;
       width: 100%;
-      /* Same cap as the canvas, so a very wide cell does not reserve
-         height the wheel can never fill. */
-      max-width: ${MAX_SIZE}px;
+      /* MAX_SIZE, like the canvas below, so a very wide cell does not
+         reserve height the wheel can never fill. Written out: the build
+         strips comments only from templates without an interpolation. */
+      max-width: 1000px;
       /* Height-derived-from-width when the cell's height is content-
          driven ("fit to content" / rows: auto). Without it the wrap's
          height was the canvas's own previous height, so min(w, h) could
