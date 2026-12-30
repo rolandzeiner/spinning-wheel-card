@@ -1592,13 +1592,15 @@ export class SpinningWheelCard extends LitElement {
     iconPx: number,
     fillColor: string,
     orientation: TextOrientation,
+    flip: boolean,
   ): void {
     ctx.save();
     ctx.rotate(midAngle);
     ctx.translate(radius, 0);
-    // π/2 tangent, π radial — matches text orientation so icons and
-    // text labels line up in mixed-content wheels.
-    ctx.rotate(orientation === "radial" ? Math.PI : Math.PI / 2);
+    // Turned like the text, `label_flip` included, so icons and text labels
+    // line up in mixed-content wheels.
+    if (orientation === "radial") ctx.rotate(flip ? 0 : Math.PI);
+    else ctx.rotate(flip ? -Math.PI / 2 : Math.PI / 2);
     const scale = iconPx / 24;
     ctx.scale(scale, scale);
     ctx.translate(-12, -12);
@@ -2378,6 +2380,7 @@ export class SpinningWheelCard extends LitElement {
         Math.round(cache.labelFontPx * 1.5),
         fillColor,
         cache.orientation,
+        cache.flip,
       );
       return;
     }

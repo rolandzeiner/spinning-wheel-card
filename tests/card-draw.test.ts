@@ -224,6 +224,20 @@ describe("icon labels", () => {
     expect(texts()).toEqual(["b", "b"]);
   });
 
+  it("turns icons with the text, label_flip included", async () => {
+    // The rotation in front of an icon's 24 px scale is the icon's own.
+    const turn = async (config: Record<string, unknown>): Promise<unknown> => {
+      const card = await four({ labels: ["mdi:resolves"], ...config });
+      await rendered(card);
+      const ops = lastPaint();
+      return ops[ops.findIndex((op) => op[0] === "scale") - 1]?.[1];
+    };
+    expect(await turn({})).toBe(Math.PI / 2);
+    expect(await turn({ label_flip: true })).toBe(-Math.PI / 2);
+    expect(await turn({ text_orientation: "radial" })).toBe(Math.PI);
+    expect(await turn({ text_orientation: "radial", label_flip: true })).toBe(0);
+  });
+
   it("shows the name as typed when there is no such icon", async () => {
     const card = await four({
       labels: ["mdi:missing"],
