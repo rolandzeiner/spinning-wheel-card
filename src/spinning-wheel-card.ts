@@ -903,7 +903,9 @@ export class SpinningWheelCard extends LitElement {
     const hOk = Number.isFinite(h) && h > 0;
     const aspect = this._isHalfMode() ? HALF_ASPECT : 1;
     if (wOk && hOk) return Math.min(w, h / aspect);
-    if (wOk) return w;
+    // In a dashboard cell no height means none is left under a long title,
+    // so the wheel gets its smallest size. Elsewhere the width decides.
+    if (wOk) return this.layout ? 0 : w;
     if (hOk) return h / aspect;
     return DEFAULT_SIZE;
   }

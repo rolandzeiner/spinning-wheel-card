@@ -328,6 +328,14 @@ describe("size", () => {
     expect(size(card)).toEqual(["1000px", "1000px"]);
   });
 
+  it("stays small in a cell whose title leaves it no height", async () => {
+    const card = await mount({ half_circle: true, name: "What's for dinner tonight?" });
+    card.layout = "grid";
+    await rendered(card);
+    resizeTo(126, 0);
+    expect(wheel(card).style.width).toBe("48px");
+  });
+
   it("goes by the one dimension it is given", async () => {
     const card = await mount();
     resizeTo(320, 0);
