@@ -49,7 +49,7 @@ The card lives in `src/` and builds to `dist/spinning-wheel-card.js`. Its whole 
 - **`codeSplitting: false`.** The card is one file; a dashboard resource can't load a second chunk the bundler decided on.
 - **`json` turns off named exports and `JSON.parse` output** (`namedExports: false, stringify: false`). The language packs are default-imported whole; with Vite's defaults the largest blocks ship as quoted-key `JSON.parse('…')` strings, about 1 kB more gzipped.
 
-**The `vite` override.** The `vite` override in `package.json` must name the same version as `vite-plus`. It keeps npm from installing upstream Vite next to Vite+'s core. Dependabot bumps `vite-plus` but not the override, and `tests/toolchain.test.ts` fails until both match. Bump with `npx --package=vite-plus@<new> vp migrate --no-interactive`, which moves both; `npm install vite-plus@<new>` fails with ERESOLVE.
+**The `vite` override.** The `vite` override in `package.json` must name the core that the installed `vite-plus` depends on (`@voidzero-dev/vite-plus-core`, which has its own version number). It keeps npm from installing upstream Vite next to Vite+'s core. Dependabot bumps `vite-plus` but not the override, and `tests/toolchain.test.ts` fails until both match. Bump with `npx --package=vite-plus@<new> vp migrate --no-interactive`, which moves both; `npm install vite-plus@<new>` fails with ERESOLVE.
 
 **The only type-check.** The build does not type-check. `vp check` is the only thing between a type error and a green build, which is why the gate runs it as its own step. It also catches a backtick inside a Lit `css` or `html` template, comments included, which ends the template early and fails the card at load while the build stays green.
 
@@ -99,7 +99,7 @@ sets nothing for them). Those that need a DOM opt into one with an
   HA sets a `layout`, so the add-card picker preview keeps its own
   height. happy-dom does no layout, so it checks the CSS text.
 - `toolchain.test.ts`: the `vite` override in `package.json` names the
-  same version as `vite-plus` (see *Card toolchain*).
+  core `vite-plus` depends on (see *Card toolchain*).
 
 A change to what the card does comes with a test that fails without it.
 
@@ -127,7 +127,7 @@ The release number is `package.json` `version`, and the maintainer bumps it when
 
 | Package | Pin | Why |
 |---|---|---|
-| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the same version |
+| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the core it depends on |
 | `happy-dom` | exact | it decides what the DOM suites see; the sibling card repos keep one version |
 | `lit` | caret | maintained, keeps semver |
 
