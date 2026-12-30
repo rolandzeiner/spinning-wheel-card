@@ -153,6 +153,8 @@ export class SpinningWheelCardEditor extends LitElement implements LovelaceCardE
   private _todoLastEntity: string | null = null;
   private _todoLastEntityState: string | null = null;
   private _todoLoading = false;
+  /** The list changed while a fetch was under way: fetch once more. */
+  private _todoStale = false;
 
   public setConfig(config: SpinningWheelCardConfig): void {
     this._config = { ...config };
@@ -227,15 +229,24 @@ export class SpinningWheelCardEditor extends LitElement implements LovelaceCardE
    *  items become segments. */
   private async _fetchTodoItems(): Promise<void> {
     const entity = this._config.todo_entity;
-    if (!entity || !this.hass?.callWS || this._todoLoading) return;
+    if (!entity || !this.hass?.callWS) return;
+    if (this._todoLoading) {
+      this._todoStale = true;
+      return;
+    }
     this._todoLoading = true;
+    let items: ReadonlyArray<TodoItem> = [];
     try {
-      this._todoItems = ((await fetchOpenTodoItems(this.hass, entity)) ?? []).slice(0, 24);
+      items = ((await fetchOpenTodoItems(this.hass, entity)) ?? []).slice(0, 24);
     } catch (err) {
       console.warn("[spinning-wheel-card editor] todo/item/list failed:", err);
-      this._todoItems = [];
-    } finally {
-      this._todoLoading = false;
+    }
+    // Not when another list was chosen meanwhile: these are not its items.
+    if (entity === this._config.todo_entity) this._todoItems = items;
+    this._todoLoading = false;
+    if (this._todoStale) {
+      this._todoStale = false;
+      void this._fetchTodoItems();
     }
   }
 

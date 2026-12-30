@@ -422,6 +422,8 @@ export class SpinningWheelCard extends LitElement {
   private _todoLastEntityState: string | null = null;
   // Debounce burst hass updates (theme + state on the same tick).
   private _todoLoading = false;
+  /** The list changed while a fetch was under way: fetch once more. */
+  private _todoStale = false;
 
   public setConfig(config: SpinningWheelCardConfig): void {
     // Prefer incoming language so an edit that flips language AND adds
@@ -586,21 +588,35 @@ export class SpinningWheelCard extends LitElement {
   private async _fetchTodoItems(): Promise<void> {
     const entity = this.config.todo_entity;
     if (!entity || !this.hass?.callWS) return;
-    if (this._todoLoading) return;
+    if (this._todoLoading) {
+      this._todoStale = true;
+      return;
+    }
     this._todoLoading = true;
+    // False once another list was chosen: these are not its items.
+    const current = (): boolean => entity === this.config.todo_entity;
     try {
-      this._todoItems = (await fetchOpenTodoItems(this.hass, entity)) ?? [];
-      this._invalidateDrawCache();
-      this._result = null;
-      // _todoItems / _result are @state — assigning them schedules the
-      // reactive update, and updated() runs _draw() (changed has
-      // _todoItems). No explicit draw needed; mirrors the catch branch.
+      const items = (await fetchOpenTodoItems(this.hass, entity)) ?? [];
+      if (current()) {
+        this._todoItems = items;
+        this._invalidateDrawCache();
+        this._result = null;
+        // _todoItems / _result are @state — assigning them schedules the
+        // reactive update, and updated() runs _draw() (changed has
+        // _todoItems). No explicit draw needed; mirrors the catch branch.
+      }
     } catch (err) {
       console.warn("[spinning-wheel-card] todo/item/list failed:", err);
-      this._todoItems = [];
-      this._invalidateDrawCache();
+      if (current()) {
+        this._todoItems = [];
+        this._invalidateDrawCache();
+      }
     } finally {
       this._todoLoading = false;
+      if (this._todoStale) {
+        this._todoStale = false;
+        void this._fetchTodoItems();
+      }
     }
   }
   private _themePalette(): ReadonlyArray<string> {

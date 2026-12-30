@@ -856,6 +856,49 @@ describe("todo list", () => {
     expect(fetches()).toBe(2);
   });
 
+  /** A callWS whose answers the test gives, one by one. */
+  const pendingWs = (): {
+    callWS: () => Promise<unknown>;
+    answer: (...items: string[]) => void;
+    asked: () => number;
+  } => {
+    const open: Array<(reply: unknown) => void> = [];
+    let count = 0;
+    return {
+      callWS: () => {
+        count++;
+        return new Promise((resolve) => open.push(resolve));
+      },
+      answer: (...items) => open.shift()!({ items: items.map((summary) => ({ summary })) }),
+      asked: () => count,
+    };
+  };
+
+  it("fetches once more when the list changes during a fetch", async () => {
+    const { callWS, answer, asked } = pendingWs();
+    const card = await mount({ todo_entity: "todo.chores" }, { ...list("1"), callWS });
+    card.hass = fakeHass({ ...list("2"), callWS });
+    await rendered(card);
+    expect(asked()).toBe(1);
+    answer("Dishes");
+    await rendered(card);
+    expect(asked()).toBe(2);
+    answer("Dishes", "Bins");
+    await rendered(card);
+    expect(card._todoItems).toHaveLength(2);
+    expect(asked()).toBe(2);
+  });
+
+  it("keeps the items of the list it left out of the one chosen meanwhile", async () => {
+    const { callWS, answer } = pendingWs();
+    const card = await mount({ todo_entity: "todo.chores" }, { ...list("1"), callWS });
+    card.setConfig({ type: TYPE, todo_entity: "todo.other" });
+    await rendered(card);
+    answer("Dishes");
+    await rendered(card);
+    expect(card._todoItems).toBeNull();
+  });
+
   it("says so when the list has nothing open", async () => {
     const card = await mount({ todo_entity: "todo.chores" }, list("0"));
     expect(statusText(card)).toBe(en.status.todo_empty);
