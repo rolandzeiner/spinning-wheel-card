@@ -19,7 +19,7 @@ import { AVAILABLE_LANGUAGES } from "./localize/localize";
 import { THEME_PALETTES } from "./palettes";
 import type { ClickSound, HASelector, SelectOption, SpinningWheelCardConfig, Theme } from "./types";
 
-export type Translate = (key: string, vars?: Record<string, string | number>) => string;
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Config changes a field asks for. `undefined` removes the key. */
 export type Changes = Record<string, unknown>;
@@ -31,7 +31,8 @@ export interface FieldContext {
   /** Where the segments come from, as picked in the editor. `todo` can be
    *  picked before a list is, so it is not the same as `todo`. */
   source: "list" | "todo";
-  /** A to-do list is wired: the card ignores labels and segments. */
+  /** A to-do list is wired: the card ignores labels and segments while it
+   *  has open items. */
   todo: boolean;
   /** Segments on the wheel right now. */
   segmentCount: number;
@@ -198,10 +199,10 @@ const palettePicture = (colours: ReadonlyArray<string>): { src: string; src_dark
   );
 };
 
-/** Each click's waveform, sketched: what its envelope and ring look like.
- *  `x` runs 0..1 over the picture; the result is the amplitude, -1..1. */
 const rough = (x: number): number => Math.sin(x * 913) * Math.cos(x * 377 + 1.3);
 const decay = (x: number, rate: number): number => Math.exp(-x * rate);
+/** Each click's waveform, sketched: what its envelope and ring look like.
+ *  `x` runs 0..1 over the picture; the result is the amplitude, -1..1. */
 const WAVES: Record<ClickSound, (x: number) => number> = {
   classic: (x) => (x < 0.03 ? x / 0.03 : Math.max(0, 1 - (x - 0.03) / 0.4) ** 2) * rough(x),
   wood: (x) =>
@@ -496,15 +497,6 @@ export const GROUP_ITEMS: Record<GroupId, ReadonlyArray<GroupItem>> = {
     { name: "wheel_context", selector: TOGGLE },
   ],
 };
-
-/** Every field the editor can draw, for the guard test and label lookups. */
-export const ALL_FIELDS: ReadonlyArray<EditorField> = [
-  ...TOP_FIELDS,
-  SOURCE_FIELD,
-  COUNT_FIELD,
-  TODO_FIELD,
-  ...Object.values(GROUP_ITEMS).flatMap((items) => items.filter(isField)),
-];
 
 export const fieldSelector = (field: EditorField, ctx: FieldContext): HASelector =>
   typeof field.selector === "function" ? field.selector(ctx) : field.selector;

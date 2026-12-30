@@ -59,10 +59,10 @@ Every option is optional. In a dashboard, select **Add card** and pick **Spinnin
 | --- | --- | --- | --- |
 | `name` | string | none | Header text. Empty hides the header. |
 | `language` | language code | auto | Overrides the language Home Assistant uses. Unsupported codes fall back to English. |
-| `segments` | integer 4–24 | `8` | Number of segments. Ignored while `todo_entity` is set. |
+| `segments` | integer 4–24 | `8` | Number of segments. Ignored while `todo_entity` has open items. |
 | `friction` | integer 1–10 | `5` | How fast the wheel slows down: `1` spins long, `10` stops quickly. Also sets how hard each peg brakes. The strings `low`, `medium` and `high` still work and mean `3`, `5` and `7`. See *Friction*. |
 | `theme` | `default` / `pastel` / `pride` / `neon` | `default` | Palette for segments without their own fill colour. See *Theme presets*. |
-| `labels` | list of strings | `1` … `N` | Segment labels. A shorter list repeats. `mdi:icon-name` draws an icon. Ignored while `todo_entity` is set. |
+| `labels` | list of strings | `1` … `N` | Segment labels. A shorter list repeats. `mdi:icon-name` draws an icon. Ignored while `todo_entity` has open items. |
 | `weights` | list of numbers | all equal | Relative segment sizes. A segment with weight `2` is twice as large, and twice as likely, as one with `1`. A shorter list repeats. |
 | `colors` | list of CSS colours | from `theme` | Fill colours (hex, `rgb()`, `hsl()`, `var(--…)` or a colour name), one per unique label in the order the labels first appear. `null` leaves a segment to the theme. |
 | `label_colors` | list of CSS colours | auto | Text colours, matched to labels like `colors`. Unset, each label is black or white, whichever contrasts more with its fill. |
@@ -79,7 +79,7 @@ Every option is optional. In a dashboard, select **Add card** and pick **Spinnin
 | `light_sync_entities` | list of `light` entities | none | Lights set to the winning segment's fill colour after every spin, through `light.turn_on` with `rgb_color`. Works without `actions`. |
 | `tts_engine` | `tts` entity | none | Text-to-speech engine that speaks the winning label. Needs `tts_announce_entities`. |
 | `tts_announce_entities` | list of `media_player` entities | none | Speakers that announce the winning label after every spin, through `tts.speak`. Icon labels are read without `mdi:` and with hyphens as spaces, so `mdi:food-croissant` becomes "food croissant". |
-| `todo_entity` | `todo` entity | none | Fills the segments from the open items of this to-do list. `segments` and `labels` are ignored while it is set. |
+| `todo_entity` | `todo` entity | none | Fills the segments from the open items of this to-do list. `segments` and `labels` are ignored while it has any. |
 | `text_orientation` | `tangent` / `radial` | `tangent` (`radial` with `todo_entity`) | `tangent` runs labels along the rim, `radial` along the spoke. |
 | `label_auto_fit` | boolean | `false` | Shrinks long labels to fit their segment, down to 7 px, then shortens them with an ellipsis. Off, labels keep the size from `label_font_scale` and are cut short. Always on with `todo_entity`. |
 | `label_font_scale` | integer 70–150 | `100` | Label size in percent, icon labels included. With `label_auto_fit` it is the largest size. |

@@ -1,6 +1,6 @@
 {
   "name": "spinning-wheel-card",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "description": "Standalone Lovelace custom card — a click-to-spin / drag-to-flick wheel with momentum-based physics.",
   "type": "module",
@@ -16,10 +16,10 @@
   },
   "devDependencies": {
     "happy-dom": "21.0.4",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.12.0"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
   },
   "devEngines": {
     "packageManager": {

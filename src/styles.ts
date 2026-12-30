@@ -6,7 +6,6 @@ import { css } from "lit";
    theme doesn't already own. */
 export const editorStyles = css`
   :host {
-    color-scheme: light dark;
     display: block;
   }
 

@@ -202,6 +202,11 @@ describe("labels", () => {
     expect(textColours()).toEqual(["#ffffff", "#00ff00", "#ffffff", "#00ff00"]);
   });
 
+  it("reads a colour name too, so a black slice gets white text", async () => {
+    await four({ colors: ["black", "white"] });
+    expect(textColours()).toEqual(["#ffffff", "#1a1a1a", "#ffffff", "#1a1a1a"]);
+  });
+
   it("falls back to dark text on a fill it can't read", async () => {
     await four({ colors: ["var(--accent-color)"] });
     expect(textColours()).toEqual(Array(4).fill("#1a1a1a"));
@@ -217,6 +222,20 @@ describe("icon labels", () => {
     await rendered(card);
     expect(iconFills()).toEqual(["path-of-mdi:resolves", "path-of-mdi:resolves"]);
     expect(texts()).toEqual(["b", "b"]);
+  });
+
+  it("turns icons with the text, label_flip included", async () => {
+    // The rotation in front of an icon's 24 px scale is the icon's own.
+    const turn = async (config: Record<string, unknown>): Promise<unknown> => {
+      const card = await four({ labels: ["mdi:resolves"], ...config });
+      await rendered(card);
+      const ops = lastPaint();
+      return ops[ops.findIndex((op) => op[0] === "scale") - 1]?.[1];
+    };
+    expect(await turn({})).toBe(Math.PI / 2);
+    expect(await turn({ label_flip: true })).toBe(-Math.PI / 2);
+    expect(await turn({ text_orientation: "radial" })).toBe(Math.PI);
+    expect(await turn({ text_orientation: "radial", label_flip: true })).toBe(0);
   });
 
   it("shows the name as typed when there is no such icon", async () => {
@@ -315,14 +334,25 @@ describe("size", () => {
     expect(wheel(card).width).toBe(300);
   });
 
-  it("follows its container, between 140 and 1000 px", async () => {
+  it("follows its container, between 48 and 1000 px", async () => {
     const card = await mount();
     resizeTo(500, 800);
     expect(size(card)).toEqual(["500px", "500px"]);
-    resizeTo(50, 50);
-    expect(size(card)).toEqual(["140px", "140px"]);
+    // A small cell gets a small wheel, not one that covers the title.
+    resizeTo(126, 107);
+    expect(size(card)).toEqual(["107px", "107px"]);
+    resizeTo(20, 20);
+    expect(size(card)).toEqual(["48px", "48px"]);
     resizeTo(5000, 5000);
     expect(size(card)).toEqual(["1000px", "1000px"]);
+  });
+
+  it("stays small in a cell whose title leaves it no height", async () => {
+    const card = await mount({ half_circle: true, name: "What's for dinner tonight?" });
+    card.layout = "grid";
+    await rendered(card);
+    resizeTo(126, 0);
+    expect(wheel(card).style.width).toBe("48px");
   });
 
   it("goes by the one dimension it is given", async () => {

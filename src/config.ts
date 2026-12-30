@@ -3,21 +3,17 @@
  *
  * ha-form knows nothing about a card's defaults. Given a config without a
  * key, it draws a boolean as OFF, a dropdown as blank and a slider at its
- * minimum, so the editor has to be shown them. This card used to keep two
- * copies: the editor's own prefill table, and the card's inline fallbacks
- * (`?? 8`, `?? true`, `=== true`, `=== false`) spread across the renderer.
- * Nothing kept them equal.
+ * minimum, so the editor has to be shown them.
  *
  * The rule: every optional field's default lives in DEFAULTS and nowhere
  * else. The card stores normaliseConfig(config) and reads plain values. The
  * editor shows normaliseConfig(config) and saves tidyConfig(next).
- * Verification gate (-a: the card source holds a literal NUL sentinel,
- * and without it rg stops reading there):
- *   rg -an 'config\.\w+ (!== false|\?\? (true|false|-?[0-9]))' src/
+ * Verification gate:
+ *   rg -n 'config\.\w+ (!== false|\?\? (true|false|-?[0-9]))' src/
  * should find nothing.
  *
  * Not in the table, because their defaults depend on something only known
- * at run time: `name` and `hub_text` (localised), `language` (HA's),
+ * at run time: `hub_text` (localised), `language` (HA's),
  * `text_orientation` (see textOrientationDefault below). Unset list and
  * entity fields — `labels`, `weights`, `colors`, `actions`, `todo_entity`,
  * `result_entity`, the TTS and light-sync fields — already mean "off".
