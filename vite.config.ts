@@ -27,8 +27,8 @@ export default defineConfig(({ command, mode }) => {
     // The language packs are default-imported whole (src/localize), so they
     // need neither a named export per key nor Vite's JSON.parse('…') form,
     // which the "auto" default applies to any value over 10 kB and which
-    // quotes every key. With Vite's defaults (namedExports: true,
-    // stringify: "auto") the bundle grows by about 1 kB gzipped.
+    // quotes every key. No block is that large today, so Vite's defaults
+    // build the same bundle; this keeps it so as the packs grow.
     json: { namedExports: false, stringify: false },
     build: {
       // Library mode: one ES module, no index.html, no hashed file name.

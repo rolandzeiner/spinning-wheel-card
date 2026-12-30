@@ -250,7 +250,7 @@ export type Theme = "default" | "pastel" | "pride" | "neon";
 export type ClickSound = "classic" | "wood" | "flapper" | "pin" | "felt" | "ratchet";
 
 /** Hub + indicator fill mode. `theme` uses HA's `--primary-color`;
- *  `black` / `white` are solid with auto-contrast hub text. */
+ *  `black` / `white` come with their own hub text colour. */
 export type HubColor = "theme" | "black" | "white";
 
 /** Subset of HA `todo.*` item shape — only fields the wheel touches. */
@@ -265,7 +265,8 @@ export interface SpinningWheelCardConfig extends LovelaceCardConfig {
   name?: string;
   /** HA `todo.*` entity_id. When set, segments are filled with open
    *  (needs_action) item summaries from `todo/item/list`; `segments` is
-   *  auto-derived (clamped 4..24); the static `labels` array is ignored.
+   *  auto-derived (clamped 4..24); the static `labels` array is ignored
+   *  while the list has open items.
    *  Refetch fires when the entity's open-count changes. */
   todo_entity?: string;
   /** Per-card override for the display language (ISO-639-1). Unset =
@@ -288,12 +289,12 @@ export interface SpinningWheelCardConfig extends LovelaceCardConfig {
   /** Per-unique-label fill colours (any CSS colour string). Mapped to
    *  UNIQUE LABELS in order of first appearance, so segments sharing a
    *  label always share a colour. Length 1..segments. `null` entries
-   *  (or empty strings in CSV) fall through to the active `theme`
+   *  fall through to the active `theme`
    *  palette at that position — set explicit colours where you care
    *  and leave the rest themed so a `theme:` change still updates them. */
   colors?: ReadonlyArray<string | null>;
   /** Per-unique-label text colours. Same `null`-falls-through rule
-   *  as `colors`. Default: dark grey for every label. */
+   *  as `colors`. Default: near-black or white per label, by its fill. */
   label_colors?: ReadonlyArray<string | null>;
   /** Centre hub text. Empty string hides it. */
   hub_text?: string;
@@ -307,12 +308,10 @@ export interface SpinningWheelCardConfig extends LovelaceCardConfig {
   /** Label orientation. `tangent` wraps along the rim; `radial` reads
    *  along the spoke from rim toward centre. */
   text_orientation?: TextOrientation;
-  /** When true, BOTH the static-labels path and the todo path run the
-   *  measure-and-shrink loop down to `minPx = 7` so long labels fit
-   *  their slice. When false, the static path uses today's fixed font
-   *  + char-count truncation; todo mode still auto-fits (arbitrary
-   *  summaries can't sensibly char-truncate). Default false — existing
-   *  wheels render unchanged. */
+  /** When true, long labels shrink to fit their slice, down to 7 px. When
+   *  false they keep the `label_font_scale` size. Either way, text that
+   *  still doesn't fit is cut with an ellipsis. Todo mode always shrinks.
+   *  Default false. */
   label_auto_fit?: boolean;
   /** Scale of the base label font in percent (70..150, integer).
    *  Default 100 (no change). Acts as the *starting / max* font size:
@@ -330,8 +329,8 @@ export interface SpinningWheelCardConfig extends LovelaceCardConfig {
    *  — lights sync regardless of whether per-segment actions are
    *  configured. Calls `light.turn_on` with `rgb_color`. Lights that
    *  are off get turned on with the colour; lights already on switch
-   *  colour. Colours that can't be parsed to RGB (named colours,
-   *  `var(--...)`) are silently skipped — the spin result and any
+   *  colour. Colours that can't be resolved to RGB (`var(--...)`) are
+   *  silently skipped — the spin result and any
    *  configured actions still fire. */
   light_sync_entities?: ReadonlyArray<string>;
   /** Optional `tts.*` engine entity_id. Paired with
@@ -385,16 +384,15 @@ export interface SpinningWheelCardConfig extends LovelaceCardConfig {
   /** Show a thin white separator line between adjacent segments.
    *  Default true. Set false for a flatter look without the rib. */
   segment_borders?: boolean;
-  /** Render small pegs at every segment boundary (rotating with the
+  /** Render small pegs spaced evenly round the rim (rotating with the
    *  wheel) AND apply a tiny static velocity decrement on each peg
    *  crossing — the "real prize wheel" feel. The peg-click sound is
    *  controlled separately via `sound`. Default false. */
   pegs?: boolean;
-  /** Number of EXTRA pegs to drop inside each segment, on top of the
-   *  always-present boundary peg. 0 = boundary pegs only (N pegs);
-   *  1 = boundary + 1 mid (2N pegs, default); 4 = boundary + 4 mids
-   *  (5N pegs). Each peg fires its own click + brake bump. Ignored
-   *  when `pegs: false`. Default 1. */
+  /** EXTRA pegs per segment: the rim gets `peg_density` + 1 pegs per
+   *  segment on average (0 = N pegs, 1 = 2N, 4 = 5N), spaced evenly
+   *  whatever the weights. Each clicks; the brake applies once per frame
+   *  that crosses one. Ignored when `pegs: false`. Default 1. */
   peg_density?: number;
   /** When true, every fired action (perform-action / call-service)
    *  gets the winning segment's data merged into its `data` payload:

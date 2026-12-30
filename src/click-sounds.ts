@@ -261,8 +261,8 @@ export function playClick(
   voice(ctx, dest, Math.max(0, Math.min(1, intensity)), Math.max(when, ctx.currentTime));
 }
 
-/** A short spin's worth of clicks, slowing to a stop: what the editor's
- *  Listen button plays. Eleven strikes over about 1.6 s, from a hard one
+/** A short spin's worth of clicks, slowing to a stop: what the editor
+ *  plays when a sound is picked. Eleven strikes over about 1.6 s, from a hard one
  *  to the slowest the card makes. */
 export function playSample(sound: ClickSound, ctx: BaseAudioContext): void {
   let t = ctx.currentTime + 0.05;

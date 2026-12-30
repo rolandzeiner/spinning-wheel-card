@@ -54,8 +54,8 @@ if (!_w.customCards.some((c) => c.type === "spinning-wheel-card")) {
 const DEFAULT_SIZE = 280;
 /** Last-resort floor for a near-empty box. The wheel follows its box:
  *  any floor above what the cell gives paints it over the title and the
- *  status line. At the card's min_columns and min_rows it stays above
- *  this under a one- or two-line title. */
+ *  status line. At min_columns and min_rows a full wheel stays above this
+ *  under a one- or two-line title, a half circle under a one-line one. */
 const MIN_SIZE = 48;
 const MAX_SIZE = 1000;
 // Geometry as fractions of size, calibrated against 280 px.
@@ -130,8 +130,8 @@ export const cssToRgbTriple = (value: string): readonly [number, number, number]
  *  Returns null for inputs `cssToRgbTriple` doesn't accept. */
 export const cssRgbForLuminance = (value: string): readonly [number, number, number] | null => {
   const s = value.trim();
-  // Hex values are opaque by definition — fall through to the
-  // existing parser.
+  // cssToRgbTriple reads opaque hex values only; one with alpha digits
+  // comes back as null.
   if (s.startsWith("#")) return cssToRgbTriple(s);
   const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+)\s*)?\)/i);
   if (!m) return null;
@@ -150,8 +150,7 @@ export const cssRgbForLuminance = (value: string): readonly [number, number, num
  *  `fits` flag (false = even minPx exceeds the budget, caller should
  *  ellipsis-truncate). Pure — `measure(px)` is the only dependency on
  *  the canvas context, making it trivially testable with a stub. Used
- *  by `_draw` for both the todo path (always) and the static path when
- *  `label_auto_fit: true`. */
+ *  for labels (todo mode, or `label_auto_fit`) and for the hub text. */
 export const pickFontPx = (
   measure: (px: number) => number,
   startPx: number,
@@ -255,7 +254,7 @@ const PEG_SIZE_PX_AT_DEFAULT = 2.5;
  *  dead-on; 0 disables back-roll entirely (always natural direction). */
 const PEG_BACKROLL_MAX_PROB = 0.5;
 
-/** Drag-vs-click threshold (~3 px on a 280 px wheel). */
+/** Drag-vs-click threshold (~3 px halfway out on a 280 px wheel). */
 const DRAG_COMMIT_RAD = 0.04;
 
 interface VelocitySample {
@@ -266,8 +265,7 @@ interface VelocitySample {
 /** HA `light.*` `supported_color_modes` values that imply the bulb
  *  can render arbitrary RGB. Used by `_syncLights` to skip bulbs that
  *  can't honour `rgb_color` (color_temp-only / brightness-only / on-off
- *  / white-only). HA's `light.turn_on` would silently no-op those
- *  upstream, but bailing here makes the misconfiguration deliberate. */
+ *  / white-only). HA would still turn them on, in white. */
 const RGB_CAPABLE_COLOR_MODES: ReadonlySet<string> = new Set(["rgb", "rgbw", "rgbww", "hs", "xy"]);
 
 /** Cross-instance, cross-mount icon path cache. Keys are bare icon
@@ -337,10 +335,9 @@ interface WheelTheme {
  *  and `ctx.measureText` calls. Built lazily on the first `_draw`
  *  call after invalidation; reused every subsequent frame until
  *  config / todo / size / icon-load triggers `_invalidateDrawCache`.
- *  The cache rebuild is one full pass of measure-and-shrink (~200
+ *  A rebuild is one full pass of measure-and-shrink (~200
  *  `measureText` calls for a 20-segment radial wheel with long
- *  labels) — but only ONCE per spin instead of every frame, taking
- *  the per-frame work from ~600 measureText calls to zero. */
+ *  labels); the frames after it measure nothing. */
 interface DrawCache {
   arcs: ReadonlyArray<number>;
   segmentColors: ReadonlyArray<string>;
@@ -370,10 +367,9 @@ export class SpinningWheelCard extends LitElement {
   }
 
   public static getStubConfig(): Record<string, unknown> {
-    // Empty on purpose. `name` is left out so render() falls back to the
-    // localised default and the header tracks the user's language; the
-    // rest come from DEFAULTS. A default written in here is saved into the
-    // YAML, where it stays pinned even if DEFAULTS changes.
+    // Empty on purpose. Without a `name` the card has no header; the rest
+    // come from DEFAULTS. A default written in here is saved into the YAML,
+    // where it stays pinned even if DEFAULTS changes.
     return {};
   }
 
@@ -391,8 +387,8 @@ export class SpinningWheelCard extends LitElement {
   @state() private _result: string | null = null;
   @state() private _spinning = false;
 
-  // 0 = first segment's leading edge at 12 o'clock (the draw rotates
-  // by -π/2 so segment 0 is at the top initially).
+  // 0 = first segment centred at 12 o'clock (the draw rotates by
+  // -π/2 - arcs[0]/2). Grows clockwise.
   private _angle = 0;
   // Angular velocity, rad/s. Positive = clockwise.
   private _omega = 0;
@@ -401,7 +397,7 @@ export class SpinningWheelCard extends LitElement {
    *  tell whether the indicator's final position represents a peg
    *  crossing (motion + landed sides differ → no back-roll) vs the
    *  peg blocking the spin (sides match → back-roll plausible). Reset
-   *  to 0 when a new spin begins; see `_startAnim`. */
+   *  to 0 once the wheel has settled. */
   private _lastSpinDirection: 1 | -1 | 0 = 0;
 
   private _dragging = false;
@@ -420,7 +416,6 @@ export class SpinningWheelCard extends LitElement {
   @state() private _todoItems: ReadonlyArray<TodoItem> | null = null;
   // Cached so we don't callWS on every unrelated hass tick.
   private _todoLastEntityState: string | null = null;
-  // Debounce burst hass updates (theme + state on the same tick).
   private _todoLoading = false;
   /** The list changed while a fetch was under way: fetch once more. */
   private _todoStale = false;
@@ -484,9 +479,9 @@ export class SpinningWheelCard extends LitElement {
 
   /** Mirrors HA's `LovelaceGridOptions`. `max_columns` is `number`
    *  only — only `columns` accepts the `"full"` sentinel.
-   *  Concrete rows, as hui-clock-card has them: `rows: "auto"`
-   *  collapses ha-card and breaks the vertical-resize drag handle
-   *  (ha-lovelace-card SKILL § Vertical resize).
+   *  A concrete row count, as hui-clock-card has: the wheel scales to its
+   *  cell, so the cell decides the height. With `"auto"` the card would be
+   *  as tall as its column is wide.
    *  `max_rows` caps the height slider at the point where the canvas
    *  reaches its `MAX_SIZE` cap; past that, extra rows just add dead
    *  space below the wheel. Math: each row pitch is 56 px + 8 px gap,
@@ -502,14 +497,12 @@ export class SpinningWheelCard extends LitElement {
     max_rows?: number;
   } {
     if (this._isHalfMode()) {
-      // Dome aspect ≈ 0.58, so for cols=6 (~180 px) the dome wants
+      // Dome aspect ≈ 0.58, so with ~180 px of content width the dome wants
       // ~104 px canvas + 32 px padding + 8 px gap + 22 px status =
       // ~166 px total. rows:3 (~184 px @ 56 px/row + gaps) fits with
       // a little slack; rows:4 leaves visible empty space.
       // A title takes about 73 px, which leaves the dome no room at
-      // 2 rows: the wrap squeezes to no height, _fitDim falls back to
-      // the width and the dome covers the title. So a titled half
-      // circle asks for 3.
+      // 2 rows. So a titled half circle asks for 3.
       return {
         columns: 6,
         rows: 3,
@@ -584,7 +577,7 @@ export class SpinningWheelCard extends LitElement {
   /** Refresh open todo items from `todo/item/list` (fetch + filter +
    *  summary-dedup live in `./todo`, shared with the editor). On success
    *  invalidates the draw cache and clears the last result; on failure
-   *  falls back to an empty wheel. */
+   *  falls back to the static labels. */
   private async _fetchTodoItems(): Promise<void> {
     const entity = this.config.todo_entity;
     if (!entity || !this.hass?.callWS) return;
@@ -634,8 +627,8 @@ export class SpinningWheelCard extends LitElement {
    *  `_segmentColors`. When the user hasn't set `label_colors`, AUTO-
    *  picks black or white per segment via WCAG relative luminance
    *  against the segment's fill — so a dark navy slice gets white
-   *  text, a pastel slice keeps black, etc. Otherwise default
-   *  palettes silently violated WCAG 1.4.3 contrast. Any per-slot
+   *  text, a pastel slice keeps black, etc. One fixed colour would
+   *  fail WCAG 1.4.3 on part of every palette. Any per-slot
    *  `null` in `label_colors` also falls through to auto-contrast. */
   private _segmentLabelColors(): ReadonlyArray<string> {
     const custom = this.config.label_colors;
@@ -1181,18 +1174,16 @@ export class SpinningWheelCard extends LitElement {
   private _resolvedThemeCache: WheelTheme | null = null;
 
   /** Drop the resolved-theme cache. Called from `updated()` on dark-mode
-   *  / theme-name / hub_color changes and from setConfig — anywhere
-   *  the CSS-var read in `_resolveTheme` could shift. */
+   *  / theme-name changes and from setConfig — anywhere the CSS-var read
+   *  in `_resolveTheme` could shift. */
   private _invalidateThemeCache(): void {
     this._resolvedThemeCache = null;
   }
 
   private _drawCache: DrawCache | null = null;
 
-  /** Drop the draw cache. Called from setConfig, _fetchTodoItems'
-   *  success path, the ResizeObserver size-change branch, and after
-   *  an icon path resolves in `_loadIcon`. Cheap (just nulls the
-   *  field); next `_draw` rebuilds. */
+  /** Drop the draw cache. Called whenever config, items, size or an icon
+   *  path changes. Cheap (just nulls the field); next `_draw` rebuilds. */
   private _invalidateDrawCache(): void {
     this._drawCache = null;
     this._cachedArcs = null;
@@ -1622,8 +1613,8 @@ export class SpinningWheelCard extends LitElement {
   private _startAnim(): void {
     if (this._rafId !== null) return;
     // WCAG 2.3.3 — skip the multi-second decay when reduced motion is
-    // requested. Still apply 1.5 s of decay so the result isn't trivially
-    // the impulse-application angle.
+    // requested. Still travel 1.5 s at launch speed so the result isn't
+    // trivially the impulse-application angle.
     if (
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -1657,7 +1648,7 @@ export class SpinningWheelCard extends LitElement {
 
       // Coulomb friction — constant deceleration regardless of speed,
       // driving finite-time stop. At high ω the viscous term still
-      // dominates (same fast deceleration as before); near rest this
+      // dominates; near rest this
       // term takes over and ω reaches exactly zero in finite time
       // instead of asymptotically crawling toward STOP_THRESHOLD.
       const couStep = this._coulombDecel() * dt;
@@ -1729,8 +1720,7 @@ export class SpinningWheelCard extends LitElement {
 
   /** Index of the peg interval under the indicator, 0..(K*N - 1) where
    *  K = `_pegsPerSegment()`. Used by the audio + drag path when
-   *  `pegs: true` so every visible peg fires its own click and brake
-   *  bump. Pegs are spaced evenly around the rim (not subdivided per
+   *  `pegs: true` so every visible peg fires its own click. Pegs are spaced evenly around the rim (not subdivided per
    *  segment) so weighted wheels also get uniform click cadence. */
   private _pegIntervalIndex(): number {
     const arcs = this._arcs();
@@ -1826,8 +1816,7 @@ export class SpinningWheelCard extends LitElement {
 
   /** Set every entity in `light_sync_entities` to the winning segment's
    *  fill colour. Fire-and-forget — failures are logged and the spin
-   *  result / configured actions still fire. Skips lights silently
-   *  when the colour can't be resolved to RGB. */
+   *  result / configured actions still fire. */
   private async _syncLights(rgb: readonly [number, number, number]): Promise<void> {
     const entities = this.config.light_sync_entities;
     if (!Array.isArray(entities) || entities.length === 0) return;
@@ -1836,13 +1825,9 @@ export class SpinningWheelCard extends LitElement {
       if (typeof entity !== "string" || !/^light\.[a-z0-9_]+$/.test(entity)) {
         continue;
       }
-      // Skip lights without an RGB-capable colour mode. HA's selector
-      // can't filter on `supported_color_modes` (it only supports
-      // domain / integration / device_class / supported_features), so
-      // the picker shows every light. Lights that only support
-      // color_temp / brightness / on-off would silently no-op
-      // upstream; we skip earlier so it's a deliberate drop, not
-      // a service-call ghost.
+      // Skip lights that can't show a colour: HA would still turn them on,
+      // in white. The picker can filter on `supported_color_modes` only from
+      // HA 2026.12 (`capabilities`), so it lists every light.
       const modes = this.hass.states?.[entity]?.attributes?.supported_color_modes;
       if (Array.isArray(modes) && !modes.some((m) => RGB_CAPABLE_COLOR_MODES.has(m as string))) {
         continue;
@@ -1904,8 +1889,6 @@ export class SpinningWheelCard extends LitElement {
     if (typeof window.AudioContext === "undefined") return null;
     try {
       this._audioCtx = new AudioContext();
-      // Safari (and gesture-less Chromium) returns a pending promise
-      // here; flip _audioReady when it resolves.
       const ctx = this._audioCtx;
       if (ctx.state === "running") {
         this._audioReady = true;
@@ -1961,8 +1944,8 @@ export class SpinningWheelCard extends LitElement {
   }
 
   /** One peg / segment click in the configured `click_sound`. The voices
-   *  live in `click-sounds.ts`, shared with the editor's Listen button;
-   *  each scales length, loudness and brightness with `intensity` (rim
+   *  live in `click-sounds.ts`, shared with the sample the editor plays when
+   *  a sound is picked; each scales length, loudness and brightness with `intensity` (rim
    *  speed mapped to 0..1) and frees its nodes when it ends. `when` is the
    *  audio-clock start: the caller staggers one frame's clicks across the
    *  frame rather than stacking them on `currentTime`. */
@@ -1980,14 +1963,14 @@ export class SpinningWheelCard extends LitElement {
    *  `speed` is rim speed in rad/s; `frameDtSec` is the elapsed time of
    *  the frame / pointer event being processed. Crucially this counts
    *  EVERY boundary swept since the last call — a fast wheel can cross
-   *  several pegs in one 16 ms frame, and firing only one click per
-   *  frame is what made a fast spin a fixed buzz instead of a rattle.
+   *  several pegs in one 16 ms frame, and only one click per frame
+   *  would turn a fast spin into a buzz.
    *  The clicks of one frame are staggered across `frameDtSec` on the
    *  audio clock (not stacked on `currentTime`) so they read as a
    *  decelerating rattle rather than a metronomic frame-rate tone.
    *
-   *  The brake is applied once per call (not once per peg) — matching
-   *  the long-standing physics; only the audio path counts every peg. */
+   *  The brake is applied once per call (not once per peg), as
+   *  `stopSeconds` assumes; only the audio path counts every peg. */
   private _onSegmentCrossing(speed: number, frameDtSec: number): void {
     const audioOn = this._soundEnabled();
     const pegsOn = this._pegsEnabled();
@@ -2048,7 +2031,7 @@ export class SpinningWheelCard extends LitElement {
     return c?.getBoundingClientRect() ?? null;
   }
 
-  // Client (x, y) → angle from the wheel centre. 0 = +X axis, CCW.
+  // Client (x, y) → angle from the wheel centre. 0 = +X axis, clockwise.
   // The wheel is drawn centred at (size/2, size/2) in `_draw`, and the
   // canvas CSS width is always `size` (`_applyCanvasSize`), so the true
   // centre is rect.width/2 on BOTH axes. We deliberately use rect.width
@@ -2169,9 +2152,9 @@ export class SpinningWheelCard extends LitElement {
       this._spinning = true;
       this._startAnim();
     } else {
-      // Drag-to-stop: _stopAnim ran on drag-commit but _spinning is
-      // still true. Run through _finalizeStop so any peg-stop is
-      // smoothly settled the same way as a natural friction stop.
+      // Too slow to spin on: a held drag, or a bare click in selector
+      // mode. _finalizeStop settles it off a peg and announces, like a
+      // natural stop.
       this._omega = 0;
       this._finalizeStop(true);
     }
@@ -2331,7 +2314,7 @@ export class SpinningWheelCard extends LitElement {
     // adjacent filled wedges. ~1 px of angular slack at the rim
     // makes neighbouring fills overlap by ~2 px so the later-drawn
     // segment overpaints the seam — invisible angular shift
-    // (~0.005 rad at radius 250), no visible hairline gap. The
+    // (0.004 rad at radius 250), no visible hairline gap. The
     // separator stroke already covers the seam when borders are on,
     // so skip the slack in that path.
     const borderless = !this.config.segment_borders;
@@ -2522,8 +2505,8 @@ export class SpinningWheelCard extends LitElement {
     ctx.fill();
   }
 
-  // _resolveTheme reads CSS vars per-draw — nothing else schedules a
-  // paint on a light/dark flip.
+  // Last theme seen. A light/dark or theme flip has to drop the cached
+  // colours and repaint; nothing else does.
   private _prevDarkMode: boolean | undefined = undefined;
   private _prevTheme: unknown = undefined;
 
@@ -2568,8 +2551,8 @@ export class SpinningWheelCard extends LitElement {
     if (needsDraw) this._draw();
   }
 
-  /** half_circle toggle reshapes the canvas without changing the wrap;
-   *  ResizeObserver wouldn't refire on its own. Gated to the first
+  /** half_circle toggle reshapes the canvas; in a fixed-height cell the
+   *  wrap keeps its size and the ResizeObserver doesn't refire. Gated to the first
    *  render and actual half_circle flips — the editor emits a fresh
    *  config object on every keystroke, and re-running
    *  getBoundingClientRect() + resize for each one is a forced layout
@@ -2608,7 +2591,7 @@ export class SpinningWheelCard extends LitElement {
   }
 
   /** The status line as plain text. The visually hidden status line
-   *  uses it as is, so screen readers always hear a literal value (no
+   *  uses it as is, so screen readers then hear a literal value (no
    *  "ha-icon" jargon). */
   private _statusText(lang: string): string {
     if (this._spinning) return localize("status.spinning", lang);
@@ -2687,9 +2670,8 @@ export class SpinningWheelCard extends LitElement {
   /** Render the "Result: X" line. When X is an MDI icon string
    *  (`mdi:home`, `hass:foo`), substitute an inline `<ha-icon>` for the
    *  bare text so the user sees the same glyph the wheel painted, not
-   *  the literal identifier. The aria-live region stays text-only via
-   *  the canvas's `aria-label` (= statusText), so screen readers
-   *  continue announcing the literal value. */
+   *  the literal identifier. In the live region the icon's `title`
+   *  carries the value. */
   private _renderResultLine(result: string, lang: string): TemplateResult {
     if (!this._looksLikeIcon(result)) {
       return html`${localize("status.result", lang, { value: result })}`;
@@ -2717,8 +2699,8 @@ export class SpinningWheelCard extends LitElement {
       flex-direction: column;
     }
     /* Height must flow :host → ha-card → card-content → wheel-wrap so
-       the canvas sizes to min(width, height). Without it the row-drag
-       handle in the dashboard editor binds to nothing.
+       the canvas sizes to min(width, height). Without it a dragged row
+       count changes the cell but not the card.
        Gated on the layout HA sets on the card ("grid" in a sections view
        and its edit dialog, "panel" in a panel view), as Mushroom and HA's
        tile card gate it. The add-card picker sets none and centres each
@@ -2757,10 +2739,10 @@ export class SpinningWheelCard extends LitElement {
       max-width: 1000px;
       /* Height-derived-from-width when the cell's height is content-
          driven ("fit to content" / rows: auto). Without it the wrap's
-         height was the canvas's own previous height, so min(w, h) could
-         never grow and a wide cell kept a small wheel. In a fixed-height
-         cell the flex item still shrinks / grows to the cell, so the
-         wheel is min(width, height) there as before. */
+         height would be the canvas's own previous height, so min(w, h)
+         could never grow and a wide cell would keep a small wheel. In a
+         fixed-height cell the flex item still shrinks / grows to the
+         cell, so the wheel is min(width, height) there. */
       aspect-ratio: var(--wheel-aspect, 1);
       display: flex;
       align-items: center;
@@ -2775,7 +2757,7 @@ export class SpinningWheelCard extends LitElement {
     /* Inline MDI icon in the "Result: …" line when the winning label
        is an icon string. Sized to the surrounding text; vertical
        alignment left at the default baseline since the .status block
-       below now reserves a fixed 1.6em line-height for both states. */
+       below reserves a fixed 1.6em line-height for both states. */
     .result-icon {
       --mdc-icon-size: 1.15em;
     }
