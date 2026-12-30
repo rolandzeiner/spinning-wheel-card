@@ -202,6 +202,11 @@ describe("labels", () => {
     expect(textColours()).toEqual(["#ffffff", "#00ff00", "#ffffff", "#00ff00"]);
   });
 
+  it("reads a colour name too, so a black slice gets white text", async () => {
+    await four({ colors: ["black", "white"] });
+    expect(textColours()).toEqual(["#ffffff", "#1a1a1a", "#ffffff", "#1a1a1a"]);
+  });
+
   it("falls back to dark text on a fill it can't read", async () => {
     await four({ colors: ["var(--accent-color)"] });
     expect(textColours()).toEqual(Array(4).fill("#1a1a1a"));

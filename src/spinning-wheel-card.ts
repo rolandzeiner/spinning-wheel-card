@@ -630,7 +630,7 @@ export class SpinningWheelCard extends LitElement {
       // Use the alpha-aware variant so translucent fills
       // (`rgba(0,0,0,0.5)` etc.) get luminance computed against the
       // effective rendered colour, not the raw RGB the user typed.
-      const rgb = cssRgbForLuminance(fill);
+      const rgb = cssRgbForLuminance(fill) ?? this._resolveSegmentRgb(fill);
       if (rgb === null) return DEFAULT_LABEL_COLOR;
       return this._isLight([rgb[0], rgb[1], rgb[2]]) ? "#1a1a1a" : "#ffffff";
     });
